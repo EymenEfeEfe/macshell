@@ -13,7 +13,7 @@ QtObject {
             return icon;
         if (icon.startsWith("/"))
             return "file://" + icon;
-        return Quickshell.iconPath(icon, true);
+        return Quickshell.iconPath(Wins.macIcons[icon] || icon, true);
     }
 
     function lookupEntry(idOrClass: string): DesktopEntry {

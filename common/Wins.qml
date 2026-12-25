@@ -31,7 +31,9 @@ Singleton {
     function entry(win: var): var { const id = appId(win); return id ? DesktopEntries.heuristicLookup(id) : null }
     readonly property var macNames: ({ "org.kde.dolphin": "Finder", "kitty": "Terminal", "org.quickshell": "Finder" })
     function appName(win: var): string { return macNames[appId(win)] || entry(win)?.name || appId(win) || win?.title || "" }
-    function icon(win: var): string { return Quickshell.iconPath(entry(win)?.icon || appId(win), "application-x-executable") }
+    // Icon name to show instead of an app's own, in the Dock, Cmd+Tab and Mission Control.
+    readonly property var macIcons: ({ "firefox": "safari" })
+    function icon(win: var): string { const name = entry(win)?.icon || appId(win); return Quickshell.iconPath(macIcons[name] || name, "application-x-executable") }
     // On screen, in monitor coordinates. Call Hyprland.refreshToplevels() first when it may be stale.
     function geometry(win: var): rect {
         const o = win?.lastIpcObject;
