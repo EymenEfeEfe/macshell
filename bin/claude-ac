@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Claude uygulamasini acar; zaten aciksa one getirir.
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+if timeout 2 qs ipc -p "$dir/claude.qml" call app front >/dev/null 2>&1; then
+    sleep 0.1
+    hyprctl dispatch 'hl.dsp.focus({ window = "class:^(kabuk-claude)$" })' >/dev/null
+    exit
+fi
+# claude ve onun calistiracagi komutlar bulunsun
+export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$PATH"
+exec qs -n -p "$dir/claude.qml"

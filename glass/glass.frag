@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 r0; vec4 r1; vec4 r2; vec4 r3; vec4 r4; vec4 r5;  // x, y, w, h
     vec4 radA;         // radii 0-3
     vec4 radB;         // radii 4-5
+    float veil;        // even darkening on top of dim, for bright pictures
 };
 layout(binding = 1) uniform sampler2D sharp;
 layout(binding = 2) uniform sampler2D soft;
@@ -88,6 +89,7 @@ void main() {
     // Brighter backdrops are held down more, so white text stays readable anywhere.
     float bright = dot(backdrop(p, 1.0), vec3(0.213, 0.715, 0.072));
     c = mix(c, vec3(0.06, 0.065, 0.08), lens * min(dim * mix(0.45, 1.35, bright), 0.86));
+    c = mix(c, vec3(0.05, 0.05, 0.06), lens * veil);
     c = mix(c, tint.rgb * (0.75 + 0.35 * l), tint.a * lens);
     c += lens * 0.035;
     c = mix(vec3(0.16, 0.17, 0.20), c, ready);

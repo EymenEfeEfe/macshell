@@ -48,6 +48,11 @@ Clicks on empty areas must fall through to Stage (it closes the view); clicks on
   Never test it with the real password file: a few wrong tries block the account. Use a copy with its own kilit/pam/parola.
 - `wall/Wall.qml` draws the wallpaper; `bin/duvar RESIM` changes it.
 
+- `claude.qml` and `claude/`: the Claude Code app, its own program (window class kabuk-claude). `claude/Chat.qml` runs
+  `claude -p` in stream-json mode; `claude/App.qml` holds the state; `claude/cerceve/` is the window, `claude/mesaj/` the
+  conversation. Nothing may be allowed without a click in claude/mesaj/Cards.qml. IPC functions must not be called `show`:
+  `qs ipc call X show` only lists them.
+
 ## Rules
 - Layout: menu bar height is Theme.barHeight (40) at the top. The top centre stays empty; hovering
   the top edge there opens our own stage/Dashboard.qml.

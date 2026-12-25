@@ -18,6 +18,9 @@ ShaderEffect {
     property real lens: 1
     property real frost: 0.7
     property real dim: 0.58
+    // Above a dim of 0.44 bright and middle tones cross over and blurred pictures get dark rings.
+    // For pictures keep dim at 0.44 and darken with this.
+    property real veil: 0
     property real bend: 58
     property real bevel: 24
     property real fuse: 0

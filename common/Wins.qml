@@ -41,7 +41,7 @@ Singleton {
     }
     // The same with the title bar Hyprland draws above it (hypr/mac.lua).
     readonly property int barHeight: 28
-    function hasBar(win: var): bool { return !/^(firefox|org\.gnome\..*|hyprland-run)$/.test(appId(win)) && !(win?.lastIpcObject?.fullscreen > 1) }
+    function hasBar(win: var): bool { return !/^(firefox|org\.gnome\..*|hyprland-run|kabuk-claude)$/.test(appId(win)) && !(win?.lastIpcObject?.fullscreen > 1) }
     function frame(win: var): rect {
         const g = geometry(win), b = hasBar(win) && g.height > 0 ? barHeight : 0;
         return Qt.rect(g.x, g.y - b, g.width, g.height + b);

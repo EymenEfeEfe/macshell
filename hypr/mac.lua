@@ -102,8 +102,10 @@ if hl.plugin.hyprbars then
     add({ bg_color = "rgb(febc2e)", fg_color = "rgba(000000a0)", size = 13, icon = "−", action = call('hl.dsp.global("kabuk:minimize")') })
     add({ bg_color = "rgb(28c840)", fg_color = "rgba(000000a0)", size = 13, icon = "+", action = call('hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })') })
     -- Kendi basligini cizenler
-    hl.window_rule({ name = "mac-kendi-basligi", match = { class = "^(firefox|org\\.gnome\\..*|hyprland-run)$" }, ["hyprbars:no_bar"] = true })
+    hl.window_rule({ name = "mac-kendi-basligi", match = { class = "^(firefox|org\\.gnome\\..*|hyprland-run|kabuk-claude)$" }, ["hyprbars:no_bar"] = true })
 end
+-- Claude uygulamasinin kendi tablosu var: arkasi gorunmesin
+hl.window_rule({ name = "claude-dolu", match = { class = "^kabuk-claude$" }, opacity = "1.0 override 1.0 override" })
 -- Kendi basligindaki kucult dugmesi (Firefox gibi)
 hl.on("window.minimize", function(w) if w and w.active then hl.dispatch(hl.dsp.global("kabuk:minimize")) end end)
 

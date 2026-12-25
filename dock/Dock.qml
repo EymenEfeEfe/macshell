@@ -10,7 +10,7 @@ Scope {
     id: scope
 
     // Pinned app IDs in order; entries without a matching DesktopEntry are skipped.
-    property var pinnedIds: ["kitty", "firefox", "org.kde.dolphin", "discord", "spotify", "code"]
+    property var pinnedIds: ["kitty", "firefox", "org.kde.dolphin", "kabuk-claude", "discord", "spotify", "code"]
 
     readonly property int iconSize: 48
     readonly property int iconGap: 6

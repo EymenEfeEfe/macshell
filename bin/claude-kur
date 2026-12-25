@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Claude uygulamasini Spotlight'a ve Dock'a ekler.   claude-kur kaldir: cikarir
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+f="$HOME/.local/share/applications/kabuk-claude.desktop"
+if [ "$1" = kaldir ]; then rm -f "$f"; echo "Kaldirildi"; exit; fi
+mkdir -p "$(dirname "$f")"
+cat > "$f" <<D
+[Desktop Entry]
+Type=Application
+Name=Claude Code
+Comment=Claude ile konus
+Exec=$dir/bin/claude-ac
+Icon=claude
+Terminal=false
+Categories=Development;
+Keywords=ai;yapay zeka;sohbet;
+StartupWMClass=kabuk-claude
+D
+echo "Eklendi: Claude Code"

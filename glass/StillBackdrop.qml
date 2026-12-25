@@ -6,6 +6,10 @@ import QtQuick.Effects
 Item {
     id: root
     property string path
+    // Size to decode at; 0 follows the item. Set it where the window can be resized.
+    property int decodeWidth: 0
+    property int softness: 40
+    property bool background: false // decode without blocking
     readonly property bool ready: picture.status === Image.Ready
     readonly property alias sharp: sharpTexture
     readonly property alias soft: softTexture
@@ -20,9 +24,9 @@ Item {
             id: picture
             anchors.fill: parent
             source: root.path ? "file://" + root.path : ""
-            sourceSize.width: root.width
+            sourceSize.width: root.decodeWidth || root.width
             fillMode: Image.PreserveAspectCrop
-            asynchronous: false // the first frame already shows it, no black flash
+            asynchronous: root.background // off: the first frame already shows it, no black flash
         }
     }
     MultiEffect {
@@ -33,7 +37,7 @@ Item {
         autoPaddingEnabled: false
         blurEnabled: true
         blur: 1
-        blurMax: 40
+        blurMax: root.softness
     }
     ShaderEffectSource { id: sharpTexture; anchors.fill: parent; sourceItem: scene; visible: false; smooth: true }
     ShaderEffectSource {
