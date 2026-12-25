@@ -87,7 +87,7 @@ Column {
                 }
                 Column {
                     width: parent.width
-                    property var rows: block.kind === "table" ? JSON.parse(block.body) : []
+                    property var rows: { if (block.kind !== "table") return []; try { return JSON.parse(block.body) } catch (e) { return [] } }
                     Repeater {
                         model: parent.rows
                         delegate: Row {
