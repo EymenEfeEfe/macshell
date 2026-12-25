@@ -430,3 +430,6 @@ hl.config({ misc = { key_press_enables_dpms = true, mouse_move_enables_dpms = tr
 
 -- Mac gorunumu: baslik dugmeleri, serbest pencereler, Mac kisayollari. Kapatmak icin bu satiri sil.
 pcall(dofile, os.getenv("HOME") .. "/src/kabuk/hypr/mac.lua")
+
+-- F11: aktif pencere tam ekran olur, tekrar basınca geri döner
+hl.bind("F11", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))

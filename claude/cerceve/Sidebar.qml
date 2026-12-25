@@ -26,13 +26,6 @@ Item {
         const m = Math.max(0, Math.round((clock.date.getTime() - ms) / 60000));
         return m < 1 ? "şimdi" : m < 60 ? m + " dk" : m < 1440 ? Math.floor(m / 60) + " sa" : Math.floor(m / 1440) + " gün";
     }
-    // A steady colour for every folder.
-    function tint(path: string): color {
-        let h = 7;
-        for (let i = 0; i < path.length; ++i)
-            h = (h * 31 + path.charCodeAt(i)) % 997;
-        return path === App.home ? Look.blue : [Look.purple, Look.orange, Look.green, "#ff375f", "#64d2ff", "#ffd60a"][h % 6];
-    }
     SystemMinute { id: clock }
 
     LiquidGlass {
@@ -168,20 +161,11 @@ Item {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 54
-                Rectangle {
-                    x: 10; anchors.verticalCenter: parent.verticalCenter
-                    width: 34; height: 34; radius: 11
-                    color: root.tint(row.modelData.folder)
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.lighter(root.tint(row.modelData.folder), 1.25) }
-                        GradientStop { position: 1; color: Qt.darker(root.tint(row.modelData.folder), 1.15) }
-                    }
-                    Icon { anchors.centerIn: parent; visible: !row.alive?.busy; text: row.modelData.folder === App.home ? "forum" : /src|proje|kod|git/i.test(row.modelData.folder) ? "code" : "folder"; size: 19 }
-                    Spark { anchors.centerIn: parent; width: 20; height: 20; ink: "white"; visible: !!row.alive?.busy; live: visible }
-                }
-                Label { x: 54; y: 9; width: parent.width - 66 - (dot.visible ? 14 : 0); text: row.modelData.title; font.pixelSize: 14; font.weight: Font.Medium }
-                Label { x: 54; y: 29; width: parent.width - 66; text: root.ago(row.modelData.time) + "  ·  " + App.shortPath(row.modelData.folder); font.pixelSize: 11; color: Look.dim }
-                Rectangle { id: dot; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } width: 9; height: 9; radius: 5; color: Look.orange; visible: (row.alive?.waiting.length ?? 0) > 0 }
+                // No picture per chat: a spark only while Claude works on it.
+                Spark { id: working; anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } width: 16; height: 16; visible: !!row.alive?.busy; live: visible }
+                Label { x: 14; y: 9; width: parent.width - 28 - (dot.visible || working.visible ? 24 : 0); text: row.modelData.title; font.pixelSize: 14; font.weight: Font.Medium }
+                Label { x: 14; y: 29; width: parent.width - 28; text: root.ago(row.modelData.time) + "  ·  " + App.shortPath(row.modelData.folder); font.pixelSize: 11; color: Look.dim }
+                Rectangle { id: dot; anchors { right: parent.right; rightMargin: working.visible ? 34 : 12; verticalCenter: parent.verticalCenter } width: 9; height: 9; radius: 5; color: Look.orange; visible: (row.alive?.waiting.length ?? 0) > 0 }
                 HoverHandler { onHoveredChanged: list.over = hovered ? row.index : list.over === row.index ? -1 : list.over }
                 TapHandler {
                     // Opening remakes the list and this row with it, so hold on to root first.

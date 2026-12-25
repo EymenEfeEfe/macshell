@@ -226,13 +226,7 @@ Item {
                     y: 38 + index * 43
                     width: box.width - 16
                     height: 42
-                    Rectangle {
-                        x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 28; height: 28; radius: 9
-                        color: [Look.blue, Look.purple, Look.orange][line.index]
-                        Icon { anchors.centerIn: parent; text: "forum"; size: 16 }
-                    }
-                    Label { x: 46; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 140; text: line.modelData.title; font.pixelSize: 14; font.weight: Font.Medium }
+                    Label { x: 10; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 110; text: line.modelData.title; font.pixelSize: 14; font.weight: Font.Medium }
                     Label { anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } text: root.ago(line.modelData.time); font.pixelSize: 12; color: Look.dim }
                     HoverHandler { cursorShape: Qt.PointingHandCursor; onHoveredChanged: box.over = hovered ? line.index : box.over === line.index ? -1 : box.over }
                     TapHandler { onTapped: App.openSaved(line.modelData) }
