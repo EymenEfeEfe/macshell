@@ -15,6 +15,11 @@ Scope {
     property string activity: ""          // "Düşünüyor", "Çalışıyor: ...", shown while busy
     property bool loading: false
     property bool stopping: false
+    property real busySince: 0            // ms, start of the running turn
+    onBusyChanged: if (busy) busySince = Date.now()
+    // Files changed in this conversation, last changed first: path, name, adds, dels, changes (count),
+    // diff (all changes one after the other, lines start with "+ " or "- ").
+    readonly property ListModel touched: ListModel {}
 
     // Rows: kind "user" | "text" | "tool" | "note" | "error", text (Markdown for "text"), live (still
     // being written), and for tools: toolId, name, icon, title, detail, output, state "running" |
@@ -181,6 +186,24 @@ Scope {
         items.append(Object.assign({ kind: "note", text: "", live: false, files: "[]", toolId: "", name: "", icon: "", title: "", detail: "", output: "", state: "", note: "" }, row));
         return items.count - 1;
     }
+    property var counted: ({})
+    function touch(id: string, name: string, i: var): void {
+        const path = String(i.file_path ?? i.notebook_path ?? "");
+        if (!path || counted[id] || !["Write", "Edit", "NotebookEdit"].includes(name))
+            return;
+        counted[id] = true;
+        const lines = s => { s = String(s ?? ""); return s ? s.replace(/\n$/, "").split("\n") : [] };
+        const out = name === "Edit" ? lines(i.old_string) : [], into = lines(name === "Edit" ? i.new_string : i.content ?? i.new_source);
+        const diff = out.map(l => "- " + l).concat(into.map(l => "+ " + l)).join("\n").slice(0, 20000);
+        let at = 0;
+        while (at < touched.count && touched.get(at).path !== path)
+            ++at;
+        const old = at < touched.count ? touched.get(at) : null;
+        const row = { path, name: path.split("/").pop(), adds: (old?.adds ?? 0) + into.length, dels: (old?.dels ?? 0) + out.length, changes: (old?.changes ?? 0) + 1, diff: old ? old.diff + "\n\n" + diff : diff };
+        if (old)
+            touched.remove(at);
+        touched.insert(0, row);
+    }
     function toolRow(id: string): int {
         for (let i = items.count - 1; i >= 0; --i)
             if (items.get(i).toolId === id)
@@ -201,7 +224,9 @@ Scope {
             items.setProperty(liveRow, "live", false);
         liveRow = -1;
     }
+    property var inputs: ({})             // of tools that are still running
     function useTool(b: var): void {
+        inputs[b.id] = b.input ?? {};
         const d = describe(b.name, b.input ?? {});
         const i = toolRow(b.id);
         if (i < 0)
@@ -274,6 +299,9 @@ Scope {
                     const text = typeof b.content === "string" ? b.content : (b.content ?? []).map(x => x.text ?? "[resim]").join("\n");
                     items.setProperty(i, "output", text.slice(0, 6000));
                     items.setProperty(i, "state", b.is_error ? "failed" : "done");
+                    if (!b.is_error)
+                        touch(b.tool_use_id, items.get(i).name, inputs[b.tool_use_id] ?? {});
+                    delete inputs[b.tool_use_id];
                     items.setProperty(i, "note", "");
                     if (!stopping && !loading)
                         activity = "Düşünüyor";

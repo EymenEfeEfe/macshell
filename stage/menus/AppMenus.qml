@@ -21,8 +21,15 @@ QtObject {
         return r
     }
     function view(text, id) { return row(text, () => Ui.open(id)) }
+    function claude(text, name, shortcut = "") {
+        return row(text, () => Quickshell.execDetached(["qs", "ipc", "-p", Quickshell.shellPath("claude.qml"), "call", "app", "act", name]), shortcut)
+    }
     function rows(id) {
         const sep = {separator:true}
+        if (appId === "kabuk-claude") {
+            if (id === "file") return [claude("Yeni Sohbet","yeni","⌃N"),claude("Klasör Seç…","klasor"),sep,claude("Claude'u Durdur","durdur","esc"),sep,action("Pencereyi Kapat",Wins.close,"⌘W")]
+            if (id === "view") return [claude("Kenar Çubuğu","kenar","⌃B"),claude("Değişiklikler","degisiklik","⌃I"),claude("Tablolar…","tablo","⌃G"),sep,claude("Ara…","ara","⌃K"),action("Tam Ekrana Geç",Wins.fullscreen)]
+        }
         switch (id) {
         case "apple":
             const apps = Wins.all.filter((w,i,a) => a.findIndex(v => Wins.appId(v) === Wins.appId(w)) === i)

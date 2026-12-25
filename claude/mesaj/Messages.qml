@@ -1,156 +1,315 @@
 import QtQuick
 import QtQuick.Effects
-import "../../common"
+import qs.common
+import qs.glass
+import ".."
+import "../yazi"
 
+// The conversation: every message is its own piece of glass over the painting.
 Item {
     id: root
     required property var chat
+    required property Item backdrop
+    property rect area
+    property bool compact
     property real topInset
     property real bottomInset
-    readonly property bool atTop: list.atYBeginning
+    property point sendFrom
+    property bool open: false
+    readonly property bool atTop: list.contentY <= list.originY + 4
     property bool follow: true
-    onChatChanged: { follow = true; settle.restart() }
+    // Rows that arrive while this is true are new and may make an entrance.
+    readonly property bool lively: open && !!chat && !chat.loading && !quiet.running
+    readonly property real column: Math.min(860, area.width - (compact ? 16 : 48))
+    readonly property real side: (area.width - column) / 2
+    visible: open || list.opacity > 0
+
+    onChatChanged: { follow = true; quiet.restart(); settle.restart() }
+    Connections { target: root.chat; function onLoadingChanged() { quiet.restart(); settle.restart() } }
+    Timer { id: quiet; interval: 250 }
     Timer { id: settle; interval: 0; onTriggered: if (root.follow) list.positionViewAtEnd() }
+
     Rectangle {
-        id: edgeMask
-        anchors.fill: parent
-        layer.enabled: true
+        id: fade
+        x: list.x; y: list.y; width: list.width; height: list.height
         visible: false
+        layer.enabled: true
         gradient: Gradient {
-            // Gone before it reaches the title above and the composer below.
-            GradientStop { position: 0; color: root.topInset ? "transparent" : "white" }
-            GradientStop { position: Math.min(.4, root.topInset * 0.86 / Math.max(1, root.height)); color: root.topInset ? "transparent" : "white" }
-            GradientStop { position: Math.min(.45, root.topInset * 1.3 / Math.max(1, root.height)); color: "white" }
-            GradientStop { position: Math.max(.5, 1 - (root.bottomInset + 6) / Math.max(1, root.height)); color: "white" }
-            GradientStop { position: Math.max(.55, 1 - (root.bottomInset - 12) / Math.max(1, root.height)); color: root.bottomInset ? "transparent" : "white" }
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: Math.min(0.4, Math.max(0, root.topInset - 6) / Math.max(1, root.height)); color: "transparent" }
+            GradientStop { position: Math.min(0.45, (root.topInset + 22) / Math.max(1, root.height)); color: "white" }
+            GradientStop { position: Math.max(0.5, 1 - (root.bottomInset + 26) / Math.max(1, list.height)); color: "white" }
+            GradientStop { position: Math.max(0.55, 1 - root.bottomInset / Math.max(1, list.height)); color: "transparent" }
         }
     }
     ListView {
         id: list
-        anchors.fill: parent
+        x: root.area.x
+        y: root.area.y
+        width: root.area.width
+        height: root.area.height
         clip: true
-        layer.enabled: root.topInset > 0 || root.bottomInset > 0
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: edgeMask; maskThresholdMin: 0.5; maskSpreadAtMin: 0.5 }
+        opacity: root.open && !root.chat?.loading ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 260 } }
+        layer.enabled: true
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: fade; maskThresholdMin: 0.5; maskSpreadAtMin: 0.5 }
         model: root.chat?.items ?? null
-        header: Item { height: root.topInset + 12 }
-        footer: Item { height: root.bottomInset + 4 }
-        visible: !root.chat?.loading
+        cacheBuffer: 300
+        header: Item { height: root.topInset + 26 }
+        footer: Item { height: root.bottomInset + 30 }
         onContentHeightChanged: if (root.follow) settle.restart()
         onMovementStarted: root.follow = false
         onMovementEnded: root.follow = atYEnd
+
+        // The wheel glides instead of jumping.
+        readonly property real last: originY + Math.max(0, contentHeight - height)
+        property real goal: 0
+        NumberAnimation { id: roll; target: list; property: "contentY"; duration: 280; easing.type: Easing.OutCubic; onFinished: root.follow = list.contentY >= list.last - 4 }
+        WheelHandler {
+            onWheel: e => {
+                const from = roll.running ? list.goal : list.contentY;
+                list.goal = Math.max(list.originY, Math.min(list.last, from - e.angleDelta.y * 0.95));
+                root.follow = false;
+                roll.stop();
+                roll.to = list.goal;
+                roll.start();
+            }
+        }
+
         delegate: Item {
             id: row
-            ListView.onAdd: if (root.chat && !root.chat.loading && !settle.running) arrival.start()
-            ParallelAnimation { id: arrival; NumberAnimation { target: row; property: "opacity"; from: 0; to: 1; duration: 160 } NumberAnimation { target: lift; property: "y"; from: 5; to: 0; duration: 160 } }
-            transform: Translate { id: lift }
             required property var model
+            required property int index
+            readonly property string kind: model.kind
+            readonly property point spot: Qt.point(list.x, list.y + y - list.contentY)
             property bool expanded: false
+            property real born: 1
+            property real fly: 1
             width: list.width
-            height: stack.height + (model.kind === "tool" ? 4 : 18)
-            Column {
-                id: stack
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(860, parent.width-48)
-                Loader {
-                    width: parent.width
-                    sourceComponent: ({user:userBlock,text:answer,tool:toolBlock})[row.model.kind] || notice
+            height: body.height + (kind === "tool" ? 6 : 16)
+            ListView.onAdd: {
+                if (!root.lively)
+                    return;
+                if (kind === "user") {
+                    fly = 0;
+                    flight.restart();
+                } else {
+                    born = 0;
+                    birth.restart();
+                }
+            }
+            Gel { id: birth; target: row; property: "born"; to: 1; epsilon: 0.002 }
+            Gel { id: flight; target: row; property: "fly"; to: 1; spring: 2.6; damping: 0.3; epsilon: 0.002 }
+            Loader {
+                id: body
+                x: root.side
+                width: root.column
+                sourceComponent: ({ user: mine, text: answer, tool: step })[row.kind] || notice
+            }
+
+            Component {
+                id: mine
+                Item {
+                    id: sent
+                    readonly property var files: JSON.parse(row.model.files || "[]")
+                    readonly property real rest: Math.min(root.column * 0.78, Math.max(words.implicitWidth, 24) + 36)
+                    height: pictures.height + (row.model.text ? bubble.height : 0) + (pictures.height && row.model.text ? 8 : 0)
+                    Row {
+                        id: pictures
+                        anchors.right: parent.right
+                        spacing: 8
+                        height: sent.files.length ? 132 : 0
+                        Repeater {
+                            model: sent.files
+                            Item {
+                                id: file
+                                required property string modelData
+                                readonly property bool picture: /\.(png|jpe?g|webp|gif)$/i.test(modelData)
+                                width: picture ? 132 : label.implicitWidth + 56
+                                height: 132
+                                Rectangle { visible: !file.picture; width: parent.width; height: 44; anchors.bottom: parent.bottom; radius: 16; color: "#b3202024"; border.color: Look.line }
+                                Icon { visible: !file.picture; x: 14; y: 100; text: "draft"; size: 20 }
+                                Text { id: label; visible: !file.picture; x: 42; y: 102; text: file.modelData.split("/").pop(); textFormat: Text.PlainText; color: "white"; font.family: Theme.ui; font.pixelSize: 13 }
+                                Image {
+                                    anchors.fill: parent
+                                    visible: file.picture
+                                    source: file.picture ? "file://" + file.modelData.split("/").map(encodeURIComponent).join("/") : ""
+                                    sourceSize.width: 320
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    layer.enabled: visible
+                                    layer.effect: MultiEffect { maskEnabled: true; maskSource: round }
+                                }
+                                Rectangle { id: round; anchors.fill: parent; radius: 20; visible: false; layer.enabled: true }
+                            }
+                        }
+                    }
+                    GlassCard {
+                        id: bubble
+                        visible: !!row.model.text
+                        // Sent live it leaves the composer at its full width and shrinks into place.
+                        readonly property real t: Math.max(0, row.fly)
+                        width: sent.rest + (root.column * 0.9 - sent.rest) * Math.max(0, 1 - t * 1.25)
+                        height: words.height + 24
+                        x: (sent.width - width) * Math.min(1, t * 1.25)
+                        y: (pictures.height ? pictures.height + 8 : 0) + (1 - t) * Math.max(0, root.sendFrom.y - row.spot.y)
+                        backdrop: root.backdrop
+                        spot: Qt.point(row.spot.x + body.x + x, row.spot.y + y)
+                        corner: 22
+                        clear: true
+                        tint: Qt.alpha(Look.blue, 0.72)
+                        EditText { id: words; x: 18; y: 12; width: sent.rest - 36; text: row.model.text; selectionColor: "#66ffffff" }
+                    }
                 }
             }
             Component {
                 id: answer
-                Column {
-                    Markdown { width: parent.width; source: row.model.text }
-                    EditText { visible: row.model.live; text: "●"; SequentialAnimation on opacity { running: row.model.live; loops: Animation.Infinite; NumberAnimation { to: .35; duration: 540 } NumberAnimation { to: .85; duration: 540 } } }
-                    Action { opacity: hover.hovered && !row.model.live ? 1 : 0; enabled: opacity > 0; size: 26; symbol: copied.running ? "check" : "content_copy"; onClicked: { clipboard.selectAll(); clipboard.copy(); copied.restart() } }
-                    Timer { id: copied; interval: 1500 }
+                GlassCard {
+                    id: card
+                    readonly property real wanted: 48 + text.height + 20
+                    height: wanted
+                    Behavior on height { enabled: row.model.live; SmoothedAnimation { velocity: 900; duration: 220 } }
+                    backdrop: root.backdrop
+                    spot: Qt.point(row.spot.x + body.x, row.spot.y)
+                    born: row.born
+                    HoverHandler { id: over }
+                    Spark { x: 20; y: 16; width: 20; height: 20; live: row.model.live }
+                    Text { x: 48; y: 17; text: "Claude"; color: "white"; font.family: Theme.ui; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    Action {
+                        anchors { right: parent.right; rightMargin: 14 }
+                        y: 11
+                        size: 30
+                        symbol: copied.running ? "check" : "content_copy"
+                        opacity: over.hovered && !row.model.live ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 140 } }
+                        onClicked: { clipboard.selectAll(); clipboard.copy(); clipboard.deselect(); copied.restart() }
+                        Timer { id: copied; interval: 1500 }
+                    }
                     EditText { id: clipboard; visible: false; text: row.model.text }
-                    HoverHandler { id: hover }
+                    Markdown { id: text; x: 20; y: 48; width: parent.width - 40; source: row.model.text }
                 }
             }
             Component {
-                id: userBlock
-                Column {
-                    Repeater {
-                        model: JSON.parse(row.model.files || "[]")
-                        delegate: Column {
-                            id: attachment
-                            required property string modelData
-                            anchors.right: parent.right
-                            readonly property bool picture: /\.(png|jpe?g|webp|gif|bmp)$/i.test(modelData) && modelData.startsWith("/")
-                            Image {
-                                visible: attachment.picture && status === Image.Ready
-                                width: 220; height: Math.min(220,implicitHeight*220/Math.max(1,implicitWidth))
-                                fillMode: Image.PreserveAspectFit
-                                asynchronous: true
-                                sourceSize.width: 440
-                                source: attachment.picture ? "file://" + attachment.modelData.split("/").map(encodeURIComponent).join("/") : ""
-                                layer.enabled: visible
-                                layer.effect: MultiEffect { maskEnabled: true; maskSource: thumbMask }
-                                Rectangle { id: thumbMask; anchors.fill: parent; radius: 14; layer.enabled: true; visible: false }
-                            }
-                            Rectangle {
-                                anchors.right: parent.right; width: chip.implicitWidth+18; height: 25; radius: 12; color: "#19ffffff"
-                                Text { id: chip; anchors.centerIn: parent; text: attachment.modelData.split("/").pop(); textFormat: Text.PlainText; font.family: Theme.ui; font.pixelSize: 12; color: "white" }
-                            }
-                        }
-                    }
+                id: step
+                // The loader stretches its item, so the pill needs one around it.
+                Item {
+                height: pill.height
+                GlassCard {
+                    id: pill
+                    readonly property string state: row.model.state
+                    readonly property real inner: Math.min(root.column - 96, title.implicitWidth)
+                    width: row.expanded ? root.column : inner + 88 + (hint.visible ? hint.width + 10 : 0)
+                    height: 38 + (row.expanded ? details.height + 14 : 0)
+                    Behavior on width { Gel {} }
+                    Behavior on height { Gel {} }
+                    backdrop: root.backdrop
+                    spot: Qt.point(row.spot.x + body.x, row.spot.y)
+                    corner: 19
+                    clear: !row.expanded
+                    born: row.born
                     Rectangle {
-                        anchors.right: parent.right
-                        width: Math.min(parent.width*.78, message.implicitWidth+30)
-                        height: message.height+20
-                        radius: 20
-                        color: "#29ffffff"
-                        EditText { id: message; x: 15; y: 10; width: parent.width-30; text: row.model.text }
+                        x: 5; y: 5; width: 28; height: 28; radius: 14
+                        color: pill.state === "failed" ? "#59ff453a" : "#26ffffff"
+                        Icon { anchors.centerIn: parent; text: row.model.icon; size: 16 }
                     }
-                }
-            }
-            Component {
-                id: toolBlock
-                Column {
-                    spacing: 4
-                    Item {
-                        width: parent.width; height: 28
-                        Icon { text: row.model.icon; size: 17 }
-                        Text { x: 26; width: parent.width-60; text: row.model.title; textFormat: Text.PlainText; color: "#bbffffff"; font.family: Theme.ui; font.pixelSize: 13; elide: Text.ElideRight }
-                        Icon { id: mark; anchors.right: parent.right; text: row.model.state === "failed" ? "error" : row.model.state === "done" ? "check" : "progress_activity"; size: 16; color: row.model.state === "failed" ? "#ff665e" : "white"; RotationAnimation on rotation { running: row.model.state === "running"; onRunningChanged: if (!running) mark.rotation = 0; loops: Animation.Infinite; from: 0; to: 360; duration: 900 } }
-                        MouseArea { anchors.fill: parent; onClicked: row.expanded = !row.expanded }
+                    Text { id: title; x: 42; width: pill.inner; height: 38; verticalAlignment: Text.AlignVCenter; text: row.model.title; textFormat: Text.PlainText; color: "white"; font.family: Theme.ui; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight }
+                    Text { id: hint; visible: !!text; x: 52 + pill.inner; width: Math.min(implicitWidth, Math.max(0, root.column - 110 - pill.inner)); height: 38; verticalAlignment: Text.AlignVCenter; text: row.model.note; textFormat: Text.PlainText; color: Look.dim; font.family: Theme.ui; font.pixelSize: 12; elide: Text.ElideRight }
+                    Icon {
+                        id: mark
+                        anchors { right: parent.right; rightMargin: 11 }
+                        height: 38
+                        size: 18
+                        text: pill.state === "failed" ? "error" : pill.state === "done" ? "check_circle" : "progress_activity"
+                        color: pill.state === "failed" ? "#ff6961" : pill.state === "done" ? "#5fe07f" : "white"
+                        RotationAnimation on rotation { running: pill.state === "running"; onRunningChanged: if (!running) mark.rotation = 0; loops: Animation.Infinite; from: 0; to: 360; duration: 900 }
                     }
-                    EditText { width: parent.width; visible: !!text; text: row.model.note; font.pixelSize: 12; opacity: .65 }
-                    Flickable {
-                        width: parent.width; height: row.expanded ? Math.min(260,details.height) : 0
-                        Behavior on height { NumberAnimation { duration: 170 } }
-                        contentHeight: details.height; clip: true
-                        Column {
-                            id: details
-                            width: parent.width
-                            Repeater {
-                                model: row.expanded ? [row.model.detail,row.model.output].filter(Boolean).join("\n").split(row.model.name === "Edit" ? "\n" : undefined) : []
-                                delegate: EditText {
-                                    required property string modelData
-                                    width: details.width; text: modelData; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
-                                    color: row.model.name === "Edit" && text.startsWith("+ ") ? "#9fd9ad" : row.model.name === "Edit" && text.startsWith("- ") ? "#ff9993" : "white"
+                    MouseArea { width: parent.width; height: 38; cursorShape: Qt.PointingHandCursor; onClicked: row.expanded = !row.expanded }
+                    Rectangle {
+                        id: details
+                        x: 12; y: 40
+                        width: root.column - 24
+                        height: row.expanded ? Math.min(300, log.height + 20) : 0
+                        visible: row.expanded
+                        radius: 14
+                        color: "#8c0b0c10"
+                        Flickable {
+                            anchors { fill: parent; margins: 10 }
+                            contentHeight: log.height
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            Column {
+                                id: log
+                                width: parent.width
+                                Repeater {
+                                    // One text per line only for edits, which need colours.
+                                    model: !row.expanded ? [] : row.model.name === "Edit" ? [row.model.detail, row.model.output].filter(Boolean).join("\n\n").split("\n") : [[row.model.detail, row.model.output].filter(Boolean).join("\n\n")]
+                                    EditText {
+                                        required property string modelData
+                                        width: log.width
+                                        text: modelData
+                                        wrapMode: TextEdit.WrapAnywhere
+                                        font.family: Look.mono
+                                        font.pixelSize: 12
+                                        color: row.model.name !== "Edit" ? "#e6ffffff" : text.startsWith("+ ") ? "#8ce99a" : text.startsWith("- ") ? "#ff8a80" : "#99ffffff"
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                }
             }
             Component {
                 id: notice
-                Rectangle {
-                    color: row.model.kind === "error" ? "#33ff453a" : "transparent"; radius: 16; height: note.height+16
-                    EditText { id: note; x: 10; y: 8; width: parent.width-20; text: row.model.text; horizontalAlignment: TextEdit.AlignHCenter; font.pixelSize: 13 }
+                Item {
+                    readonly property bool bad: row.kind === "error"
+                    height: chip.height
+                    GlassCard {
+                        id: chip
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(root.column, note.implicitWidth + (parent.bad ? 66 : 36))
+                        height: note.height + 20
+                        backdrop: root.backdrop
+                        spot: Qt.point(row.spot.x + body.x + x, row.spot.y)
+                        corner: 18
+                        clear: !parent.bad
+                        tint: parent.bad ? "#59ff453a" : "transparent"
+                        born: row.born
+                        Icon { visible: row.kind === "error"; x: 14; y: 9; text: "error"; size: 20; color: "#ff8a80" }
+                        EditText { id: note; x: row.kind === "error" ? 44 : 18; y: 10; width: Math.min(implicitWidth, root.column - 66); text: row.model.text; font.pixelSize: 13 }
+                    }
                 }
             }
         }
-        Rectangle { anchors.right: parent.right; width: 3; radius: 2; y: list.visibleArea.yPosition*list.height; height: list.visibleArea.heightRatio*list.height; visible: list.moving; color: "#66ffffff" }
+        Rectangle {
+            parent: list
+            anchors { right: parent.right; rightMargin: 3 }
+            width: 4; radius: 2
+            y: list.visibleArea.yPosition * list.height
+            height: Math.max(30, list.visibleArea.heightRatio * list.height)
+            color: "#8cffffff"
+            opacity: list.moving || roll.running ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 300 } }
+        }
     }
-    Rectangle {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: root.bottomInset + 6 }
-        visible: !root.follow && !list.atYEnd
-        width: 36; height: 36; radius: 18; color: "#e63a3a3c"; border.color: "#24ffffff"
-        Icon { anchors.centerIn: parent; text: "arrow_downward"; size: 20 }
-        MouseArea { anchors.fill: parent; onClicked: { root.follow = true; list.positionViewAtEnd() } }
+
+    // Back to the newest message.
+    GlassCard {
+        id: down
+        property real shown: root.open && !root.follow && list.contentY < list.last - 40 ? 1 : 0
+        Behavior on shown { Gel { epsilon: 0.002 } }
+        visible: shown > 0.01
+        width: 40; height: 40; corner: 20
+        x: root.area.x + root.area.width / 2 - 20
+        y: root.area.y + root.area.height - root.bottomInset - 54 + 30 * (1 - shown)
+        scale: Math.max(0.01, shown)
+        backdrop: root.backdrop
+        spot: Qt.point(x, y)
+        clear: true
+        born: Math.min(1, shown)
+        Icon { anchors.centerIn: parent; text: "arrow_downward"; size: 22 }
+        MouseArea { anchors.fill: parent; onClicked: { root.follow = true; list.goal = list.last; roll.stop(); roll.to = list.last; roll.start() } }
     }
-    Icon { anchors.centerIn: parent; visible: !!root.chat?.loading; text: "progress_activity"; RotationAnimation on rotation { running: !!root.chat?.loading; loops: Animation.Infinite; from: 0; to: 360; duration: 900 } }
+    Spark { x: root.area.x + root.area.width / 2 - 20; y: root.area.y + root.area.height / 2 - 20; width: 40; height: 40; visible: !!root.chat?.loading; live: visible }
 }

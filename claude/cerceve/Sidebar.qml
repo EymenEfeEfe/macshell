@@ -1,10 +1,17 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import qs.common
+import qs.glass
 import ".."
+import "../yazi"
 import "../../stage/parts"
+
+// Conversations, on their own piece of glass.
 Item {
     id: root
+    required property Item backdrop
+    property real openness: 1
     property bool windowActive
     signal closeAsked()
     signal minimizeAsked()
@@ -12,77 +19,204 @@ Item {
     signal moveAsked()
     signal toggleAsked()
     signal selected()
-    function search() { query.forceActiveFocus(); query.selectAll() }
-    function fold(s) { return s.replace(/I/g,"ı").replace(/İ/g,"i").toLowerCase() }
+    signal galleryAsked()
+    function search(): void { query.forceActiveFocus(); query.selectAll() }
+    function fold(s: string): string { return s.replace(/I/g, "ı").replace(/İ/g, "i").toLowerCase() }
+    function ago(ms: real): string {
+        const m = Math.max(0, Math.round((clock.date.getTime() - ms) / 60000));
+        return m < 1 ? "şimdi" : m < 60 ? m + " dk" : m < 1440 ? Math.floor(m / 60) + " sa" : Math.floor(m / 1440) + " gün";
+    }
+    // A steady colour for every folder.
+    function tint(path: string): color {
+        let h = 7;
+        for (let i = 0; i < path.length; ++i)
+            h = (h * 31 + path.charCodeAt(i)) % 997;
+        return path === App.home ? Look.blue : [Look.purple, Look.orange, Look.green, "#ff375f", "#64d2ff", "#ffd60a"][h % 6];
+    }
+    SystemMinute { id: clock }
+
+    LiquidGlass {
+        x: -40
+        y: -40
+        width: parent.width + 80
+        height: parent.height + 80
+        origin: Qt.point(root.x + x, root.y + y)
+        backdrop: root.backdrop
+        frost: Look.panelFrost
+        dim: Look.panelDim
+        veil: Look.panelVeil
+        lens: Math.max(0, Math.min(1, root.openness))
+        shape0: Qt.rect(40, 40, root.width, root.height)
+        radA: Qt.vector4d(28, 0, 0, 0)
+    }
+    MouseArea { anchors.fill: parent }
+
     Item {
-        width:parent.width; height:52
-        DragHandler { target:null; onActiveChanged:if(active)root.moveAsked() }
-        TapHandler { onDoubleTapped:root.zoomAsked() }
+        width: parent.width
+        height: 56
+        DragHandler { target: null; onActiveChanged: if (active) root.moveAsked() }
+        TapHandler { onDoubleTapped: root.zoomAsked() }
         Row {
-            x:18; anchors.verticalCenter:parent.verticalCenter; spacing:8
-            HoverHandler { id:lights }
-            Repeater { model:["#ff5f57","#febc2e","#28c840"]
-                Rectangle { required property int index; required property string modelData
-                    width:13; height:13; radius:7; color:root.windowActive?modelData:"#777777"
-                    Label { anchors.centerIn:parent; text:["×","−","+"][index]; visible:lights.hovered; color:"#66000000"; font.pixelSize:11 }
-                    TapHandler { onTapped:{ if(index===0)root.closeAsked();else if(index===1)root.minimizeAsked();else root.zoomAsked() } }
+            x: 20
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 9
+            HoverHandler { id: lights }
+            Repeater {
+                model: [{ ink: "#ff5f57", icon: "close" }, { ink: "#febc2e", icon: "remove" }, { ink: "#28c840", icon: "add" }]
+                Rectangle {
+                    required property int index
+                    required property var modelData
+                    width: 14; height: 14; radius: 7
+                    color: root.windowActive || lights.hovered ? modelData.ink : "#59ffffff"
+                    border.color: "#1f000000"
+                    Icon { anchors.centerIn: parent; text: parent.modelData.icon; size: 11; color: "#99000000"; font.weight: Font.Black; visible: lights.hovered }
+                    TapHandler { onTapped: [root.closeAsked, root.minimizeAsked, root.zoomAsked][parent.index]() }
                 }
             }
         }
-        Button { anchors.right:parent.right; anchors.rightMargin:12; y:10; symbol:"view_sidebar"; onClicked:root.toggleAsked() }
+        Pill { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } symbol: "view_sidebar"; onClicked: root.toggleAsked() }
     }
-    Column { id:tools; x:12; y:58; width:parent.width-24; spacing:8
-        Button { width:parent.width; symbol:"edit_square"; caption:"Yeni Sohbet"; onClicked:{App.newChat();root.selected()} }
-        Rectangle { width:parent.width; height:32; radius:16; color:"#16ffffff"
-            Icon { x:10; anchors.verticalCenter:parent.verticalCenter; text:"search"; size:17 }
-            Label { x:34; anchors.verticalCenter:parent.verticalCenter; visible:!query.text; text:"Sohbet ara"; opacity:0.55 }
-            TextInput { id:query; x:34; width:parent.width-46; anchors.verticalCenter:parent.verticalCenter; clip:true; color:"white"; font.family:Theme.ui; font.pixelSize:14 }
+
+    Rectangle {
+        id: fresh
+        x: 12; y: 60
+        width: parent.width - 24; height: 42; radius: 21
+        color: newOver.hovered ? "#4dffffff" : "#2effffff"
+        Behavior on color { ColorAnimation { duration: 120 } }
+        scale: newTap.pressed ? 0.97 : 1
+        Behavior on scale { Gel { epsilon: 0.002 } }
+        Spark { x: 14; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; live: newOver.hovered }
+        Label { x: 44; anchors.verticalCenter: parent.verticalCenter; text: "Yeni sohbet"; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Icon { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: "edit_square"; size: 18; color: Look.dim }
+        HoverHandler { id: newOver }
+        TapHandler { id: newTap; onTapped: { App.newChat(); root.selected() } }
+    }
+    Rectangle {
+        id: finder
+        x: 12; y: 110
+        width: parent.width - 24; height: 36; radius: 18
+        color: query.activeFocus ? "#33000000" : "#1f000000"
+        border.color: query.activeFocus ? "#66ffffff" : Look.line
+        Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 18; color: Look.dim }
+        Label { x: 38; anchors.verticalCenter: parent.verticalCenter; visible: !query.text; text: "Sohbetlerde ara"; font.pixelSize: 13; color: Look.faint }
+        TextInput { id: query; x: 38; width: parent.width - 70; anchors.verticalCenter: parent.verticalCenter; clip: true; color: "white"; font.family: Theme.ui; font.pixelSize: 13; Keys.onEscapePressed: { text = ""; root.selected() } }
+        Icon { anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } visible: !!query.text; text: "cancel"; size: 17; color: Look.dim; TapHandler { onTapped: query.text = "" } }
+    }
+
+    readonly property var rows: {
+        const out = App.open.filter(c => c.count && !App.saved.some(e => e.id === c.sessionId)).map(c => ({ chat: c, id: c.sessionId, title: c.title || "Yeni sohbet", folder: c.folder, time: Date.now(), group: "Bugün" }));
+        const today = new Date(clock.date);
+        today.setHours(0, 0, 0, 0);
+        for (const e of App.saved)
+            out.push(Object.assign({ group: e.time >= today ? "Bugün" : e.time >= today - 86400000 ? "Dün" : e.time >= today - 6 * 86400000 ? "Bu hafta" : "Daha eski" }, e));
+        const q = fold(query.text);
+        return out.filter(e => fold(e.title).includes(q));
+    }
+    readonly property int current: rows.findIndex(e => e.chat ? e.chat === App.current : !!App.current?.sessionId && e.id === App.current.sessionId)
+
+    Rectangle {
+        id: listFade
+        x: list.x; y: list.y; width: list.width; height: list.height
+        visible: false
+        layer.enabled: true
+        gradient: Gradient {
+            GradientStop { position: 0; color: list.atYBeginning ? "white" : "transparent" }
+            GradientStop { position: 0.05; color: "white" }
+            GradientStop { position: 0.94; color: "white" }
+            GradientStop { position: 1; color: list.atYEnd ? "white" : "transparent" }
         }
     }
-    ListView { id:list; x:10; y:tools.y+tools.height+10; width:parent.width-20; height:footer.y-y-10; clip:true
-        model:{
-            const rows=App.open.filter(c=>!App.saved.some(e=>e.id===c.sessionId)).map(c=>({chat:c,title:c.title||"Yeni Sohbet",folder:c.folder,group:"Bugün"}))
-            const today=new Date();today.setHours(0,0,0,0)
-            const week=new Date(today);week.setDate(week.getDate()-(week.getDay()+6)%7)
-            for(const e of App.saved)rows.push(Object.assign({group:e.time>=today?"Bugün":e.time>=today-86400000?"Dün":e.time>=week?"Bu hafta":"Daha eski"},e))
-            return rows.filter(e=>root.fold(e.title).includes(root.fold(query.text)))
+    ListView {
+        id: list
+        x: 8
+        y: 154
+        width: parent.width - 16
+        height: footer.y - y - 6
+        clip: true
+        model: root.rows
+        currentIndex: root.current
+        boundsBehavior: Flickable.StopAtBounds
+        layer.enabled: true
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: listFade; maskThresholdMin: 0.5; maskSpreadAtMin: 0.5 }
+        property int over: -1
+        // Pills that glide: one for the open conversation, a fainter one under the pointer.
+        component Glide: Rectangle {
+            property Item on: null
+            parent: list.contentItem
+            z: -1
+            x: 2
+            width: list.width - 4
+            height: 52
+            radius: 17
+            y: on ? on.y + on.height - 53 : y
+            opacity: on ? 1 : 0
+            Behavior on y { Gel {} }
+            Behavior on opacity { NumberAnimation { duration: 150 } }
         }
-        delegate:Column { required property int index; required property var modelData; width:list.width
-            Label { x:10; topPadding:9; bottomPadding:5; font.pixelSize:11; font.weight:Font.DemiBold; opacity:0.58; visible:index===0 || list.model[index-1]?.group!==modelData.group; text:modelData.group }
-            Rectangle { width:parent.width; height:48; radius:14
-                property var liveChat:modelData.chat ?? App.open.find(c=>c.sessionId===modelData.id)
-                color:liveChat && liveChat===App.current?"#24ffffff":hover.hovered?"#15ffffff":"transparent"
-                HoverHandler { id:hover }
-                Column { x:10; anchors.verticalCenter:parent.verticalCenter; width:parent.width-38
-                    Label { width:parent.width; text:modelData.title }
-                    Label { width:parent.width; text:App.shortPath(modelData.folder)+(modelData.time?" · "+Qt.formatDateTime(new Date(modelData.time),"HH:mm"):""); font.pixelSize:11; opacity:0.57 }
+        Glide { color: "#1fffffff"; on: list.over >= 0 && list.over !== root.current ? list.itemAtIndex(list.over) : null }
+        Glide { color: "#38ffffff"; on: root.current >= 0 && list.count ? list.currentItem : null }
+        delegate: Item {
+            id: row
+            required property var modelData
+            required property int index
+            readonly property bool head: index === 0 || root.rows[index - 1]?.group !== modelData.group
+            readonly property var alive: modelData.chat ?? App.open.find(c => c.sessionId && c.sessionId === modelData.id)
+            width: list.width
+            height: (head ? 30 : 0) + 54
+            Label { visible: row.head; x: 12; y: 11; text: row.modelData.group; font.pixelSize: 11; font.weight: Font.Bold; color: Look.faint }
+            Item {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 54
+                Rectangle {
+                    x: 10; anchors.verticalCenter: parent.verticalCenter
+                    width: 34; height: 34; radius: 11
+                    color: root.tint(row.modelData.folder)
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.lighter(root.tint(row.modelData.folder), 1.25) }
+                        GradientStop { position: 1; color: Qt.darker(root.tint(row.modelData.folder), 1.15) }
+                    }
+                    Icon { anchors.centerIn: parent; visible: !row.alive?.busy; text: row.modelData.folder === App.home ? "forum" : /src|proje|kod|git/i.test(row.modelData.folder) ? "code" : "folder"; size: 19 }
+                    Spark { anchors.centerIn: parent; width: 20; height: 20; ink: "white"; visible: !!row.alive?.busy; live: visible }
                 }
-                Icon { id:spinner; anchors.right:parent.right; anchors.rightMargin:8; anchors.verticalCenter:parent.verticalCenter; text:"progress_activity"; size:14; visible:!!parent.liveChat?.busy
-                    RotationAnimator on rotation { running:spinner.visible; from:0; to:360; duration:950; loops:Animation.Infinite }
+                Label { x: 54; y: 9; width: parent.width - 66 - (dot.visible ? 14 : 0); text: row.modelData.title; font.pixelSize: 14; font.weight: Font.Medium }
+                Label { x: 54; y: 29; width: parent.width - 66; text: root.ago(row.modelData.time) + "  ·  " + App.shortPath(row.modelData.folder); font.pixelSize: 11; color: Look.dim }
+                Rectangle { id: dot; anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } width: 9; height: 9; radius: 5; color: Look.orange; visible: (row.alive?.waiting.length ?? 0) > 0 }
+                HoverHandler { onHoveredChanged: list.over = hovered ? row.index : list.over === row.index ? -1 : list.over }
+                TapHandler {
+                    // Opening remakes the list and this row with it, so hold on to root first.
+                    onTapped: {
+                        const r = root, e = row.modelData;
+                        if (e.chat)
+                            App.show(e.chat);
+                        else
+                            App.openSaved(e);
+                        r.selected();
+                    }
                 }
-                // Opening remakes the list and this row with it, so hold on to root first.
-                TapHandler { onTapped:{ const r=root; if(modelData.chat)App.show(modelData.chat);else App.openSaved(modelData);r.selected() } }
             }
         }
-        Rectangle { parent:list; anchors.right:parent.right; y:list.visibleArea.yPosition*list.height; width:3; height:list.visibleArea.heightRatio*list.height; radius:2; color:"#70ffffff"; visible:list.moving }
     }
-    Column { id:footer; x:16; width:parent.width-32; anchors.bottom:parent.bottom; anchors.bottomMargin:16; spacing:8
-        Label { visible:caption.running; text:App.painting.name+" · "+App.painting.artist; font.pixelSize:11; width:parent.width }
-        Timer { id:caption; interval:2500 }
-        Item { width:parent.width; height:40
-            Image { id:photo; width:36; height:36; source:"file://"+App.home+"/.face"; fillMode:Image.PreserveAspectCrop; layer.enabled:true; layer.effect:MultiEffect { maskEnabled:true; maskSource:mask } }
-            Rectangle { id:mask; width:36; height:36; radius:18; layer.enabled:true; visible:false }
-            Column { x:46; Label { text:App.user; font.weight:Font.DemiBold } Label { text:"Claude "+App.plan; opacity:0.6; font.pixelSize:11 } }
-            Button { anchors.right:parent.right; width:32; symbol:"image"; onClicked:{App.paintingIndex=(App.paintingIndex+1)%App.paintings.length;caption.restart()} }
+
+    Item {
+        id: footer
+        x: 12
+        y: parent.height - 64
+        width: parent.width - 24
+        height: 52
+        Shape {
+            id: ring
+            anchors.verticalCenter: parent.verticalCenter
+            width: 46; height: 46
+            preferredRendererType: Shape.CurveRenderer
+            readonly property real used: Math.max(0, App.fiveHour)
+            ShapePath { strokeColor: "#26ffffff"; strokeWidth: 3; fillColor: "transparent"; PathAngleArc { centerX: 23; centerY: 23; radiusX: 21; radiusY: 21; startAngle: 0; sweepAngle: 360 } }
+            ShapePath { strokeColor: ring.used > 0.9 ? Look.red : ring.used > 0.75 ? Look.orange : ring.used > 0 ? Look.green : "transparent"; strokeWidth: 3; capStyle: ShapePath.RoundCap; fillColor: "transparent"; PathAngleArc { centerX: 23; centerY: 23; radiusX: 21; radiusY: 21; startAngle: -90; sweepAngle: 360 * Math.min(1, ring.used) } }
         }
-        Repeater { model:[{name:"5 saatlik",value:App.fiveHour,reset:App.fiveHourReset},{name:"Haftalık",value:App.sevenDay,reset:App.sevenDayReset}]
-            Column { required property var modelData; required property int index; width:footer.width; visible:modelData.value>=0; spacing:4
-                HoverHandler { id:usageHover }
-                Label { font.pixelSize:11; opacity:0.7; text:modelData.name+"   %"+Math.round(modelData.value*100)+(usageHover.hovered && modelData.reset?"   ·   "+Qt.locale("tr_TR").toString(new Date(modelData.reset),index?"dddd":"HH:mm"):"") }
-                Rectangle { width:parent.width; height:3; radius:2; color:"#20ffffff"
-                    Rectangle { width:parent.width*Math.min(1,Math.max(0,modelData.value)); height:3; radius:2; color:modelData.value>0.95?"#ff453a":modelData.value>0.85?"#ff9f0a":"#bbbbbb" }
-                }
-            }
-        }
+        Image { id: photo; x: 5; anchors.verticalCenter: parent.verticalCenter; width: 36; height: 36; source: "file://" + App.home + "/.face"; sourceSize.width: 96; fillMode: Image.PreserveAspectCrop; layer.enabled: true; layer.effect: MultiEffect { maskEnabled: true; maskSource: disc } }
+        Rectangle { id: disc; width: 36; height: 36; radius: 18; visible: false; layer.enabled: true }
+        Label { x: 58; y: 8; text: App.user; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Label { x: 58; y: 28; text: App.fiveHour >= 0 ? "Limit %" + Math.round(App.fiveHour * 100) + " dolu" : "Claude " + App.plan; font.pixelSize: 11; color: Look.dim }
+        Pill { anchors { right: parent.right; verticalCenter: parent.verticalCenter } symbol: "palette"; onClicked: root.galleryAsked() }
     }
 }

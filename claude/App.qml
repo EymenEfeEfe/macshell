@@ -21,6 +21,7 @@ Singleton {
     property real fiveHourReset: 0
     property real sevenDayReset: 0
     property string plan: ""
+    property var commands: []             // [{name, description, hint}] slash commands, from Claude
 
     property var models: [
         { value: "default", name: "Varsayılan", description: "Önerilen model" },
@@ -50,13 +51,25 @@ Singleton {
         printErrors: false
         onAdapterUpdated: writeAdapter()
         // The first conversation is made before the settings are read.
-        onLoaded: if (root.current && !root.current.count) root.current.folder = memory.folder
+        onLoaded: {
+            if (root.current && !root.current.count)
+                root.current.folder = memory.folder;
+            const [five, fiveEnd, seven, sevenEnd] = memory.usage;
+            if (sevenEnd === undefined || root.sevenDayReset)
+                return;
+            root.fiveHour = fiveEnd > Date.now() ? five : 0;
+            root.fiveHourReset = fiveEnd;
+            root.sevenDay = sevenEnd > Date.now() ? seven : 0;
+            root.sevenDayReset = sevenEnd;
+        }
         JsonAdapter {
             id: memory
             property string model: "default"
             property string mode: "default"
             property string folder: Quickshell.env("HOME")
             property int painting: 0
+            // Last known usage, so the gauges are not empty after a start.
+            property var usage: []
         }
     }
 
@@ -119,6 +132,8 @@ Singleton {
         }
     }
     function learn(info: var): void {
+        if (info.commands?.length)
+            commands = info.commands.map(c => ({ name: c.name, description: c.description ?? "", hint: c.argumentHint ?? "" }));
         plan = (info.account?.subscriptionType ?? "").replace(/^Claude /, "");
         if (info.models?.length)
             models = info.models.map(m => ({ value: m.value, name: m.value === "default" ? "Varsayılan" : m.displayName, description: m.description }));
@@ -127,6 +142,7 @@ Singleton {
         const w = info.unifiedWindows ?? {};
         if (w.five_hour) { fiveHour = w.five_hour.utilization ?? -1; fiveHourReset = (w.five_hour.resetsAt ?? 0) * 1000 }
         if (w.seven_day) { sevenDay = w.seven_day.utilization ?? -1; sevenDayReset = (w.seven_day.resetsAt ?? 0) * 1000 }
+        memory.usage = [fiveHour, fiveHourReset, sevenDay, sevenDayReset];
     }
     Component.onCompleted: { refresh(); newChat() }
 }

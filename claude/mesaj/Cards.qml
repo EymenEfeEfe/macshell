@@ -49,13 +49,13 @@ Rectangle {
     // A click meant for something else must not answer a card that has just appeared.
     Timer { id: delay; interval: 350 }
 
+    // Lies on the composer's glass, so it has no panel of its own.
     implicitHeight: request ? body.height + 32 : 0
-    Behavior on implicitHeight { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    height: implicitHeight
     visible: implicitHeight > 1
-    clip: true
-    radius: 22
-    color: "#cc1d1d20"
-    border.color: "#24ffffff"
+    color: "transparent"
+    // Commands that delete or overwrite, or run as root.
+    readonly property bool risky: ask?.tool === "Bash" && /(^|[\s;&|(])(sudo|doas|rm|dd|shred|mkfs\S*|wipefs|fdisk|parted)\s|chmod\s+-R|chown\s+-R|git\s+push\s+.*(--force|-f\b)|git\s+reset\s+--hard|git\s+clean|>\s*\/dev\/(sd|nvme)|find\s.*-delete/.test(ask.detail)
 
     component Words: Text {
         textFormat: Text.PlainText
@@ -74,15 +74,16 @@ Rectangle {
             spacing: 12
             Rectangle {
                 id: badge
-                width: 40; height: 40; radius: 12
-                color: root.ask ? "#33ff9f0a" : "#336cb6ff"
-                Icon { anchors.centerIn: parent; size: 22; text: root.ask?.icon || "help"; color: root.ask ? "#ffb340" : Theme.accent }
+                width: 44; height: 44; radius: 13
+                color: root.risky ? "#40ff453a" : root.ask ? "#33ff9f0a" : "#336cb6ff"
+                Icon { anchors.centerIn: parent; size: 22; text: root.ask?.icon || "help"; color: root.risky ? "#ff6961" : root.ask ? "#ffb340" : Theme.accent }
             }
             Column {
                 width: parent.width - badge.width - 12
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                Words { width: parent.width; text: root.sentence; font.pixelSize: 15; font.weight: Font.DemiBold }
+                Words { width: parent.width; text: root.sentence; font.pixelSize: 16; font.weight: Font.DemiBold }
+                Words { visible: root.risky; text: "Dikkat: geri alınamayabilir"; color: "#ff6961"; font.weight: Font.DemiBold }
                 Words {
                     width: parent.width
                     visible: !!text
@@ -195,9 +196,9 @@ Rectangle {
             Row {
                 anchors.right: parent.right
                 spacing: 8
-                Action { label: root.ask ? "Reddet" : "Vazgeç"; onClicked: if (!delay.running) root.chat.deny(root.ask ? "" : "Kullanıcı soruyu yanıtlamadı.") }
-                Action { visible: !!root.ask?.suggestions.length; label: "Hep izin ver"; onClicked: if (!delay.running) root.chat.allow(true) }
-                Action { visible: !!root.ask; primary: true; label: root.ask?.tool === "ExitPlanMode" ? "Planı onayla" : "İzin ver"; onClicked: if (!delay.running) root.chat.allow(false) }
+                Action { symbol: "close"; label: root.ask ? "Reddet" : "Vazgeç"; onClicked: if (!delay.running) root.chat.deny(root.ask ? "" : "Kullanıcı soruyu yanıtlamadı.") }
+                Action { visible: !!root.ask?.suggestions.length; symbol: "done_all"; label: "Hep izin ver"; onClicked: if (!delay.running) root.chat.allow(true) }
+                Action { visible: !!root.ask; primary: true; danger: root.risky; symbol: "check"; label: root.ask?.tool === "ExitPlanMode" ? "Planı onayla" : "İzin ver"; onClicked: if (!delay.running) root.chat.allow(false) }
                 Action { visible: !!root.current && (!!root.current.multiSelect || !!entry.text.trim()); opacity: root.choices.length || entry.text.trim() ? 1 : 0.4; primary: true; label: "Devam"; onClicked: root.advance([...root.choices, ...(entry.text.trim() ? [entry.text.trim()] : [])]) }
             }
         }

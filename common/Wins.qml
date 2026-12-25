@@ -29,7 +29,7 @@ Singleton {
 
     function appId(win: var): string { return win?.wayland?.appId || win?.lastIpcObject?.class || "" }
     function entry(win: var): var { const id = appId(win); return id ? DesktopEntries.heuristicLookup(id) : null }
-    readonly property var macNames: ({ "org.kde.dolphin": "Finder", "kitty": "Terminal", "org.quickshell": "Finder" })
+    readonly property var macNames: ({ "org.kde.dolphin": "Finder", "kitty": "Terminal", "org.quickshell": "Finder", "kabuk-claude": "Claude" })
     function appName(win: var): string { return macNames[appId(win)] || entry(win)?.name || appId(win) || win?.title || "" }
     // Icon name to show instead of an app's own, in the Dock, Cmd+Tab and Mission Control.
     readonly property var macIcons: ({ "firefox": "safari" })
