@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Kilit programini acik tutar ve uykudan once kilitler. start.sh baslatir.
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+set -m # uyku nobetcisi kendi grubunda olsun ki hepsi birden kapansin
+"$dir/bin/uyku-kilidi" &
+sleep_watch=$!
+trap 'kill -- -$sleep_watch 2>/dev/null' EXIT
+quick=0
+while :; do
+    began=$SECONDS
+    qs -n -p "$dir/kilit.qml"
+    code=$?
+    # 0: kapatildi ya da zaten acikti. 130 ve 143: elle durduruldu.
+    case $code in 0 | 130 | 143) exit ;; esac
+    hyprctl version || exit # oturum bitti
+    if ((SECONDS - began < 10)); then quick=$((quick + 1)); else quick=0; fi
+    logger -t kabuk "kilit programi kapandi (kod $code), ust uste hizli: $quick"
+    if ((quick >= 3)); then
+        # Ekran kilitli kaldiysa sifre girilebilecek bir yer olsun
+        [[ $(hyprctl -j locked) == *true* ]] && hyprlock
+        exit 1
+    fi
+    sleep 0.3
+done

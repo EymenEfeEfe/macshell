@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Kilit ekranini degistirir.
+#   kilit-geri-al         eski kilide (caelestia) doner
+#   kilit-geri-al yeni    kendi kilidimize gecer
+# Ayrica her seyin eski hali: ~/src/kabuk-yedek/kilit-oncesi
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+if [[ $(hyprctl -j locked) != *false* ]]; then echo "Ekran kilitliyken degistirmem."; exit 1; fi
+mkdir -p "$HOME/.config/kabuk"
+if [ "$1" = yeni ]; then
+    echo kabuk > "$HOME/.config/kabuk/kilit"
+    caelestia shell -k 2>/dev/null
+    hyprctl dispatch "hl.dsp.exec_cmd('$dir/bin/kilit-nobet')" >/dev/null
+    ad="kendi kilidimiz"
+else
+    echo caelestia > "$HOME/.config/kabuk/kilit"
+    qs kill -p "$dir/kilit.qml" 2>/dev/null
+    hyprctl dispatch "hl.dsp.exec_cmd('caelestia shell -d')" >/dev/null
+    ad="caelestia kilidi"
+fi
+for _ in {1..50}; do
+    if [ "$1" = yeni ]; then qs ipc -p "$dir/kilit.qml" show >/dev/null 2>&1 && ok=1; else caelestia shell lock isLocked >/dev/null 2>&1 && ok=1; fi
+    [ "$ok" ] && { echo "Tamam: $ad hazir. Denemek icin Super+L"; exit 0; }
+    sleep 0.1
+done
+echo "$ad cevap vermedi. Super+L yine de calisir: hyprlock acilir."; exit 1

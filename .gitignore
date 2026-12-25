@@ -1,0 +1,7 @@
+# Hyprland surumune ozel, hypr/build.sh uretir
+hypr/hyprbars.so
+hypr/hyprbars.surum
+# Kod yazarken bakilan basvuru dosyalari
+.ref/
+.codex-*
+.brief-*

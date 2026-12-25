@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Shell'i ve ona bagli ayarlari kaydeder; GitHub deposu bagliysa oraya da yollar.
+#   yedekle ["not"]
+set -e
+cd "$(dirname "$(dirname "$(realpath "$0")")")"
+mkdir -p ayarlar/hypr/scripts
+cp ~/.config/hypr/hyprland.lua ayarlar/hypr/
+cp ~/.config/hypr/scripts/boot-lock.sh ayarlar/hypr/scripts/
+git add -A
+if git diff --cached --quiet; then echo "Yeni degisiklik yok"; else git commit -qm "${1:-Yedek $(date '+%d.%m.%Y %H:%M')}"; echo "Kaydedildi: $(git log -1 --format=%h)"; fi
+if git remote get-url origin >/dev/null 2>&1; then git push -q origin HEAD && echo "GitHub'a yollandi"; else echo "GitHub bagli degil, sadece bu bilgisayarda"; fi

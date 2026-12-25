@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Bilgisayar uyumadan hemen once ekrani kilitler. logind, "delay" kilidi birakilana kadar bekler.
+here=$(dirname "$(realpath "$0")")
+if [ "$1" = bekle ]; then
+    exec {lines}< <(exec gdbus monitor "${KABUK_BUS:---system}" --dest org.freedesktop.login1 --object-path /org/freedesktop/login1)
+    monitor=$!
+    while read -r -u "$lines" line; do
+        [[ $line == *"PrepareForSleep (true"* ]] || continue
+        "$here/kilitle"
+        break
+    done
+    kill $monitor 2>/dev/null
+    exit
+fi
+while :; do
+    systemd-inhibit --what=sleep --mode=delay --who=kabuk --why="Uykudan once kilitle" "$0" bekle
+    sleep 5 # uyanana kadar zaten uyuyor
+done

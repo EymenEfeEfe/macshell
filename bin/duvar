@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Duvar kagidini degistirir: duvar RESIM
+[ -f "$1" ] || { echo "kullanim: duvar RESIM"; exit 1; }
+f="$HOME/.local/state/caelestia/wallpaper/path.txt"; mkdir -p "$(dirname "$f")"
+printf %s "$(realpath "$1")" > "$f"
