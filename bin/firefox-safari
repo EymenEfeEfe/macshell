@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Firefox'a Safari gorunumu verir (tema: vinceliuice/MacTahoe-gtk-theme).
+#   firefox-safari          kurar
+#   firefox-safari kaldir   eski gorunume doner
+# Sonra Firefox'u kapatip ac. Sifrelere, sekmelere, eklentilere dokunmaz.
+set -e
+src="$(dirname "$(dirname "$(realpath "$0")")")/firefox"
+base="$HOME/.config/mozilla/firefox"; [ -f "$base/profiles.ini" ] || base="$HOME/.mozilla/firefox"
+profile="$base/$(sed -n '/^\[Install/,/^\[/s/^Default=//p' "$base/profiles.ini" | head -1)"
+[ -f "$profile/prefs.js" ] || { echo "Firefox profili bulunamadi"; exit 1; }
+ours() { [ ! -e "$profile/chrome" ] || [ -f "$profile/chrome/.kabuk" ]; }
+ours_js() { [ ! -e "$profile/user.js" ] || head -1 "$profile/user.js" | grep -q '^// kabuk:'; }
+ours && ours_js || { echo "Profilde baska bir tema ya da user.js var, dokunmadim: $profile"; exit 1; }
+rm -rf "${profile:?}/chrome" "${profile:?}/user.js"
+if [ "$1" = kaldir ]; then echo "Kaldirildi. Firefox'u kapatip ac."; exit; fi
+cp -r "$src/chrome" "$profile/chrome"; touch "$profile/chrome/.kabuk"; cp "$src/user.js" "$profile/user.js"
+echo "Kuruldu. Firefox'u kapatip ac."

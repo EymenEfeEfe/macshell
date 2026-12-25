@@ -1,0 +1,25 @@
+/* Kendi eklemelerimiz (kabuk) */
+
+/* Adres cubugu Safari'deki gibi kisa ve ortada, hafif parlak bir hap */
+#nav-bar #urlbar-container {
+	max-width: min(820px, 48vw) !important;
+}
+#nav-bar #urlbar-container .urlbar-background,
+#nav-bar #urlbar-background {
+	background-color: rgba(255, 255, 255, .085) !important;
+	border-radius: 999px !important;
+}
+#nav-bar #urlbar[open] > .urlbar-background,
+#nav-bar #urlbar[open] > #urlbar-background {
+	background-color: #303032 !important;
+}
+
+/* Oneri listesi Firefox temasinin rengini almasin. Asagidaki katman boyanir, ustteki degil. */
+#urlbar .urlbarView {
+	color: #f2f3f5 !important;
+}
+#urlbar .urlbarView-results {
+	background: #2a2a2c !important;
+	border-radius: 15px !important;
+	box-shadow: 0 0 0 3px #2a2a2c !important;
+}
