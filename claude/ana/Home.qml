@@ -34,54 +34,56 @@ Item {
     }
 
     // ---- greeting
+    // The painting itself gets darker and calmer behind the words and fades back to normal towards
+    // the sides, so there is no box to see.
+    Item {
+        id: calm
+        x: greeting.x + (greeting.width - width) / 2
+        y: greeting.y + greeting.height / 2 - height / 2
+        width: words.width + 420
+        height: greeting.height + 190
+        opacity: greeting.opacity
+        visible: opacity > 0
+        ShaderEffect {
+            anchors.fill: parent
+            property point origin: Qt.point(calm.x, calm.y)
+            property size extent: Qt.size(width, height)
+            property size frame: root.backdrop.frame
+            property var soft: root.backdrop.soft
+            fragmentShader: Qt.resolvedUrl("sakin.frag.qsb")
+        }
+    }
     Item {
         id: greeting
         x: root.area.x
-        y: root.composerRect.y - height - 26 - 30 * (1 - rise)
+        y: root.composerRect.y - height - 22 - 24 * (1 - rise)
         width: root.area.width
-        height: words.height + 24
+        height: words.y + words.height
         opacity: root.bloom ? 1 : 0
         property real rise: root.bloom ? 1 : 0
         Behavior on rise { Gel { epsilon: 0.002 } }
         Behavior on opacity { NumberAnimation { duration: root.bloom ? 500 : 180 } }
         Label {
+            id: day
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.locale("tr_TR").toString(root.now, "d MMMM dddd")
-            font.pixelSize: 17
+            font.pixelSize: 15
             font.weight: Font.DemiBold
-            layer.enabled: true
-            layer.effect: MultiEffect { shadowEnabled: true; shadowOpacity: 0.95; shadowBlur: 0.5; shadowVerticalOffset: 1 }
+            color: "#e6ffffff"
         }
         Text {
             id: words
             readonly property int hour: root.now.getHours()
-            y: 22
+            readonly property real size: Math.min(58, root.area.width / 13)
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: day.height + 2
             text: (hour < 5 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : hour < 23 ? "İyi akşamlar" : "İyi geceler") + ", " + App.user
             font.family: Theme.display
-            readonly property real size: Math.min(82, root.area.width / 10.5)
             font.pixelSize: size
             font.weight: Font.Bold
-            font.letterSpacing: -size * 0.025
-            padding: 6
+            font.letterSpacing: -size * 0.022
             color: "white"
             textFormat: Text.PlainText
-        }
-        ShaderEffectSource { id: mask; sourceItem: words; hideSource: true; visible: false; textureSize: Qt.size(Math.ceil(words.width * 2), Math.ceil(words.height * 2)) }
-        ShaderEffect {
-            x: (parent.width - width) / 2
-            y: words.y
-            width: words.width
-            height: words.height
-            property real lens: Math.min(1, greeting.rise)
-            property size extent: Qt.size(width, height)
-            property point origin: Qt.point(greeting.x + x, greeting.y + y)
-            property size frame: root.backdrop.frame
-            property var sharp: root.backdrop.sharp
-            property var soft: root.backdrop.soft
-            property var mask: mask
-            fragmentShader: Qt.resolvedUrl("../../kilit/yuz/clock.frag.qsb")
-            layer.enabled: true
-            layer.effect: MultiEffect { shadowEnabled: true; shadowOpacity: 0.9; shadowBlur: 0.8; shadowVerticalOffset: 4 }
         }
     }
 
