@@ -29,12 +29,12 @@ Item {
     // ---- places, in window coordinates
     readonly property real capWidth: Math.min(760, area.width - 40 * (1 - phase))
     readonly property real capX: area.x + (area.width - capWidth) / 2
-    readonly property real wantedHeight: 14 + status.height + Math.max(26, Math.min(190, edit.contentHeight)) + 10 + 34 + 12
+    readonly property real wantedHeight: 14 + status.height + jobs.height + Math.max(26, Math.min(190, edit.contentHeight)) + 10 + 34 + 12
     property real capHeight: wantedHeight
     Behavior on capHeight { Gel {} }
     readonly property real capY: (centreY - capHeight / 2) * (1 - phase) + (area.y + area.height - capHeight) * phase
     readonly property rect box: Qt.rect(capX, capY, capWidth, capHeight)
-    readonly property point textPoint: Qt.point(capX + 22, capY + 14 + status.height)
+    readonly property point textPoint: Qt.point(capX + 22, capY + 14 + status.height + jobs.height)
     readonly property real occupied: area.y + area.height - Math.min(capY, drop1.top, drop2.top)
 
     // One drop: born inside the capsule, then stretches up to its place.
@@ -320,10 +320,33 @@ Item {
                 onTriggered: value = Math.max(0, Math.floor((Date.now() - (root.chat?.busySince ?? Date.now())) / 1000))
             }
         }
+        // What still runs behind the answer: one line each, with a button that stops it.
+        Column {
+            id: jobs
+            x: 22
+            y: 12 + status.height
+            width: parent.width - 44
+            Repeater {
+                model: root.chat?.tasks ?? []
+                Item {
+                    id: job
+                    required property var modelData
+                    width: jobs.width
+                    height: 24
+                    Icon { anchors.verticalCenter: parent.verticalCenter; text: job.modelData.task_type === "local_bash" ? "terminal" : "smart_toy"; size: 15; color: Look.orange }
+                    Label { x: 23; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 52; text: (job.modelData.task_type === "local_bash" ? "Shell açık" : "Arkada çalışıyor") + " · " + (job.modelData.description ?? ""); font.pixelSize: 12; color: Look.dim }
+                    Icon {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: "stop_circle"; size: 17; color: Look.dim
+                        TapHandler { margin: 6; onTapped: root.chat.stopTask(job.modelData.task_id) }
+                    }
+                }
+            }
+        }
         Flickable {
             id: scroll
             x: 22
-            y: 14 + status.height
+            y: 14 + status.height + jobs.height
             width: parent.width - 44
             height: Math.max(26, Math.min(190, edit.contentHeight))
             contentHeight: edit.height

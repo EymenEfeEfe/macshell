@@ -13,7 +13,7 @@ Singleton {
     property var current: null            // the Chat on screen, never null once the app is up
     property var open: []                 // every living Chat; the ones working in the background too
     property var saved: []                // [{id, title, folder, time, live}], newest first
-    readonly property bool anyBusy: open.some(c => c.busy)
+    readonly property bool anyBusy: open.some(c => c.busy || c.tasks.length > 0)
 
     // Used share of the plan, 0..1, or -1 while unknown; resets are in ms.
     property real fiveHour: -1
@@ -78,7 +78,7 @@ Singleton {
 
     Component { id: maker; Chat {} }
     function leave(chat: var): void {
-        if (!chat || chat.busy)
+        if (!chat || chat.busy || chat.tasks.length)
             return;
         open = open.filter(c => c !== chat);
         chat.destroy();

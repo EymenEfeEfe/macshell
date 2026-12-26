@@ -104,7 +104,7 @@ Item {
                 id: body
                 x: root.side
                 width: root.column
-                sourceComponent: ({ user: mine, text: answer, tool: step })[row.kind] || notice
+                sourceComponent: ({ user: mine, text: answer, tool: step, agent: codex })[row.kind] || notice
             }
 
             Component {
@@ -258,6 +258,21 @@ Item {
                         }
                     }
                 }
+                }
+            }
+            Component {
+                id: codex
+                Item {
+                    height: agent.height
+                    AgentCard {
+                        id: agent
+                        width: parent.width
+                        backdrop: root.backdrop
+                        spot: Qt.point(row.spot.x + body.x, row.spot.y)
+                        born: row.born
+                        data_: row.model.output
+                        running: row.model.state === "running"
+                    }
                 }
             }
             Component {

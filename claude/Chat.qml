@@ -14,6 +14,10 @@ Scope {
     property bool busy: false
     property string activity: ""          // "Düşünüyor", "Çalışıyor: ...", shown while busy
     property bool loading: false
+    // Shells and helpers still running behind a finished answer: [{task_id, task_type, description}].
+    property var tasks: []
+    function stopTask(id: string): void { control({ subtype: "stop_task", task_id: id }) }
+    Component { id: codexWatch; CodexWatch {} }
     // Unsent text and files, kept by the composer. Not in a WeakMap there: Qt reads keys of it that
     // are already freed and crashes.
     property string draftText: ""
@@ -165,6 +169,7 @@ Scope {
             if (worked)
                 chat.add({ kind: "error", text: chat.lastError || "Claude beklenmedik şekilde kapandı (kod " + code + "). Tekrar yazınca kaldığı yerden devam eder." });
             chat.busy = false;
+            chat.tasks = [];
             chat.stopping = false;
             chat.activity = "";
         }
@@ -233,6 +238,11 @@ Scope {
         inputs[b.id] = b.input ?? {};
         const d = describe(b.name, b.input ?? {});
         const i = toolRow(b.id);
+        // A Codex job gets a card that shows the talk with it.
+        if (!loading && b.name === "Bash" && /(^|[\s;&|(])codex\s+exec\b/.test(String(b.input?.command ?? "")) && toolRow("codex:" + b.id) < 0) {
+            add({ kind: "agent", toolId: "codex:" + b.id, state: "running", title: "Codex" });
+            codexWatch.createObject(chat, { chat, toolId: "codex:" + b.id });
+        }
         if (i < 0)
             add(Object.assign({ kind: "tool", toolId: b.id, name: b.name, state: "running" }, d));
         else
@@ -264,6 +274,10 @@ Scope {
                     sessionId = o.session_id;
                     copy = false;
                 }
+            } else if (o.subtype === "background_tasks_changed") {
+                tasks = o.tasks ?? [];
+                if (!tasks.length && App.current !== chat && !busy)
+                    Qt.callLater(App.leave, chat);
             } else if (o.subtype === "status" && o.status === "compacting") {
                 activity = "Sohbeti özetliyor";
             } else if (o.subtype === "compact_boundary") {
@@ -321,7 +335,7 @@ Scope {
             else if (o.subtype !== "success")
                 add({ kind: "error", text: o.result || (o.errors ?? []).join("\n") || "Bir hata oldu: " + o.subtype });
             for (let i = items.count - 1; i >= 0 && items.get(i).kind !== "user"; --i)
-                if (items.get(i).state === "running")
+                if (items.get(i).state === "running" && items.get(i).kind !== "agent")
                     items.setProperty(i, "state", "failed");
             busy = false;
             activity = "";
@@ -338,6 +352,11 @@ Scope {
     function piece(e: var): void {
         switch (e.type) {
         case "message_start":
+            // Claude also speaks on its own when a background job ends.
+            if (!busy && !loading) {
+                busy = true;
+                activity = "Yazıyor";
+            }
             messageId = e.message.id;
             streamed[messageId] = true;
             break;
