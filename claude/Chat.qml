@@ -234,12 +234,15 @@ Scope {
         liveRow = -1;
     }
     property var inputs: ({})             // of tools that are still running
+    function startsCodex(command: string): bool {
+        return command.split(/&&|\|\||[;|\n(]/).some(part => /^\s*(nice\s+(-n\s*)?-?\d+\s+)?(env\s+)?(\w+=\S*\s+)*codex\s+exec\b/.test(part));
+    }
     function useTool(b: var, at: var): void {
         inputs[b.id] = b.input ?? {};
         const d = describe(b.name, b.input ?? {});
         const i = toolRow(b.id);
         // A Codex job gets a card that shows the talk with it.
-        if ((!loading || at) && b.name === "Bash" && /(^|[\s;&|(])codex\s+exec\b/.test(String(b.input?.command ?? "")) && toolRow("codex:" + b.id) < 0) {
+        if ((!loading || at) && b.name === "Bash" && startsCodex(String(b.input?.command ?? "")) && toolRow("codex:" + b.id) < 0) {
             add({ kind: "agent", toolId: "codex:" + b.id, state: "running", title: "Codex" });
             codexWatch.createObject(chat, { chat, toolId: "codex:" + b.id, since: at ? Date.parse(at) : Date.now() });
         }
