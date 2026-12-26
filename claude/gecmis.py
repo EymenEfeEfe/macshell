@@ -42,7 +42,7 @@ if path:
             elif t == "image":
                 slim.append({"type": "text", "text": "[resim]"})
         if slim:
-            rows.append({"type": o["type"], "message": {"id": o["message"].get("id", ""), "content": slim}})
+            rows.append({"type": o["type"], "at": o.get("timestamp", ""), "message": {"id": o["message"].get("id", ""), "content": slim}})
         if len(rows) >= 260:
             break
 rows.reverse()
