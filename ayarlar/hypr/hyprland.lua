@@ -433,3 +433,6 @@ pcall(dofile, os.getenv("HOME") .. "/src/kabuk/hypr/mac.lua")
 
 -- F11: aktif pencere tam ekran olur, tekrar basınca geri döner
 hl.bind("F11", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+
+-- Tam ekran bir uygulama HDR isteyince monitor HDR'ye gecmesin: her gecis ekrani 1-2 saniye karartiyor.
+hl.config({ render = { cm_auto_hdr = 0 } })

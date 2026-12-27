@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fare uygulamasini Spotlight'a ve Dock'a ekler.   fare-kur kaldir: cikarir
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+f="$HOME/.local/share/applications/kabuk-fare.desktop"
+if [ "$1" = kaldir ]; then rm -f "$f"; echo "Kaldirildi"; exit; fi
+mkdir -p "$(dirname "$f")"
+cat > "$f" <<D
+[Desktop Entry]
+Type=Application
+Name=Fare
+Comment=SteelSeries fare ayarlari
+Exec=$dir/bin/fare-ac
+Icon=$dir/fare/ikon.svg
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=mouse;fare;dpi;steelseries;aerox;isik;pil;
+StartupWMClass=kabuk-fare
+D
+echo "Eklendi: Fare"

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Aci duzeltme (angle snapping) programini derler, acar, kapatir. Fare uygulamasi cagirir.
+#   fare-duz ac | kapat | kaldir      derece: ~/.local/state/kabuk-fare/duz
+set -e
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+src="$dir/fare/duz"
+prog="${XDG_DATA_HOME:-$HOME/.local/share}/kabuk-fare/duz"
+file="${XDG_STATE_HOME:-$HOME/.local/state}/kabuk-fare/duz"
+name=kabuk-fare-duz.service
+unit="$HOME/.config/systemd/user/$name"
+case "$1" in
+ac)
+    fresh=
+    mkdir -p "$(dirname "$prog")" "$(dirname "$unit")" "$(dirname "$file")"
+    if [ ! -x "$prog" ] || [ "$src/duz.c" -nt "$prog" ] || [ "$src/suzgec.h" -nt "$prog" ]; then
+        cc -O2 -o "$prog.yeni" "$src/duz.c" -lm
+        mv "$prog.yeni" "$prog"
+        fresh=1
+    fi
+    new=$(cat <<U
+[Unit]
+Description=Fare: aci duzeltme
+
+[Service]
+ExecStart="$prog" "$file"
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=default.target
+U
+)
+    if [ "$new" != "$(cat "$unit" 2>/dev/null)" ]; then
+        printf '%s\n' "$new" > "$unit"
+        systemctl --user daemon-reload
+        fresh=1
+    fi
+    [ -z "$fresh" ] || systemctl --user stop $name 2>/dev/null || true
+    systemctl --user --quiet enable --now $name
+    ;;
+kapat)
+    [ ! -e "$unit" ] || systemctl --user --quiet disable --now $name
+    ;;
+kaldir)
+    "$0" kapat
+    rm -f "$unit" "$prog" "$file"
+    systemctl --user daemon-reload
+    echo "Kaldirildi. Izin kurali icin: sudo rm /etc/udev/rules.d/71-kabuk-fare.rules"
+    ;;
+*) echo "fare-duz ac | kapat | kaldir"; exit 2 ;;
+esac

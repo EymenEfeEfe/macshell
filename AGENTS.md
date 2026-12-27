@@ -53,6 +53,13 @@ Clicks on empty areas must fall through to Stage (it closes the view); clicks on
   conversation. Nothing may be allowed without a click in claude/mesaj/Cards.qml. IPC functions must not be called `show`:
   `qs ipc call X show` only lists them.
 
+- `fare.qml` and `fare/`: settings for the SteelSeries mouse, its own program (window class kabuk-fare). `fare/kopru.py` talks to
+  the mouse through rivalcfg. The mouse cannot be asked for its settings: test only with `KABUK_FARE_SAHTE=1`, never by writing to
+  the real one. New components must be listed in `fare/qmldir`.
+  Angle snapping is not in the mouse: `fare/duz/duz.c` grabs it and passes it on through a virtual one (user service
+  kabuk-fare-duz, `bin/fare-duz`; read permission once through `sudo bin/fare-izin`). Test it with `fare/duz/dene.c` and
+  `fare/duz/dene_aygit.py PROGRAM`, which make up a mouse that the desktop ignores.
+
 ## Rules
 - Layout: menu bar height is Theme.barHeight (40) at the top. The top centre stays empty; hovering
   the top edge there opens our own stage/Dashboard.qml.

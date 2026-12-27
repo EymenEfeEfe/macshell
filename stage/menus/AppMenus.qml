@@ -33,7 +33,7 @@ QtObject {
         switch (id) {
         case "apple":
             const apps = Wins.all.filter((w,i,a) => a.findIndex(v => Wins.appId(v) === Wins.appId(w)) === i)
-            return [view("Bu Bilgisayar Hakkında","about"),sep,view("Sistem Ayarları…","control"),view("Uygulamalar…","launcher"),sep,
+            return [view("Bu Bilgisayar Hakkında","about"),sep,view("Sistem Ayarları…","control"),row("Fare…",() => Quickshell.execDetached([Quickshell.shellPath("bin/fare-ac")])),view("Uygulamalar…","launcher"),sep,
                     {text:"Çıkmaya Zorla…",enabled:apps.length > 0,children:apps.map(w => action(Wins.appName(w),Wins.quit,"",true,w))},sep,
                     view("Uyut","power"),view("Yeniden Başlat…","power"),view("Sistemi Kapat…","power"),sep,
                     row("Ekranı Kilitle",() => Quickshell.execDetached([Quickshell.shellPath("bin/kilitle")]),"⌘L"),view("Oturumu Kapat…","power")]

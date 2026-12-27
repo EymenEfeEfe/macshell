@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fare uygulamasini acar; zaten aciksa one getirir.
+dir=$(dirname "$(dirname "$(realpath "$0")")")
+if timeout 2 qs ipc -p "$dir/fare.qml" call app front >/dev/null 2>&1; then
+    sleep 0.1
+    hyprctl dispatch 'hl.dsp.focus({ window = "class:^(kabuk-fare)$" })' >/dev/null
+    exit
+fi
+exec qs -n -p "$dir/fare.qml"

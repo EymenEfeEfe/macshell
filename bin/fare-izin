@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Aci duzeltme icin bir kez: oturumu acik olan kullanici SteelSeries farenin hareketini okuyabilir, sanal fare acabilir.
+#   sudo fare-izin            geri almak: sudo rm /etc/udev/rules.d/71-kabuk-fare.rules
+set -e
+if [ "$(id -u)" != 0 ]; then
+    echo "Fare uygulamasi: aci duzeltme icin bir kez izin gerekiyor."
+    exec sudo "$(realpath "$0")"
+fi
+# before 73-seat-late.rules, which is what looks at the tag
+cat > /etc/udev/rules.d/71-kabuk-fare.rules <<'R'
+# Kabuk Fare: aci duzeltme fareyi okur, duzeltip sanal bir fareden gecirir
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1878|187a|1838|183a", TAG+="uaccess"
+SUBSYSTEM=="misc", KERNEL=="uinput", TAG+="uaccess", OPTIONS+="static_node=uinput"
+R
+chmod 644 /etc/udev/rules.d/71-kabuk-fare.rules
+udevadm control --reload
+udevadm trigger --action=change /sys/devices/virtual/misc/uinput
+udevadm trigger --action=change --subsystem-match=input --property-match=ID_INPUT_MOUSE=1
+udevadm settle -t 5
+echo "Tamam, izin verildi."
